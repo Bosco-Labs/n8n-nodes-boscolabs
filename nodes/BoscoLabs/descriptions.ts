@@ -1,6 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 
-const PAID_RESOURCES = ['company', 'sanctions', 'vatIban'];
+const PAID_RESOURCES = ['company', 'sanctions', 'tenders', 'vatIban'];
 
 const show = (resource: string, operation: string) => ({
 	show: { resource: [resource], operation: [operation] },
@@ -28,9 +28,14 @@ export const resourceProperty: INodeProperties = {
 			description: 'OFAC, UN, UK, EU and US export lists',
 		},
 		{
+			name: 'Tender',
+			value: 'tenders',
+			description: 'EU public procurement notices from TED, with a source link per notice',
+		},
+		{
 			name: 'VAT and IBAN',
 			value: 'vatIban',
-			description: 'EU VAT numbers (VIES) and IBANs',
+			description: 'EU VAT numbers (VIES) and IBANs, for KYB and invoice checks',
 		},
 	],
 	default: 'company',
@@ -49,7 +54,7 @@ export const operationProperties: INodeProperties[] = [
 				value: 'checkCounterparty',
 				action: 'Check counterparty',
 				description:
-					'Run a KYB checklist on one company: register status, LEI, insolvency, recent accounts, sanctions, VAT and IBAN. Costs $0.05 per company checked.',
+					'Run a KYB (know your business) checklist on one company: register status, LEI, insolvency, recent accounts, sanctions, VAT and IBAN. Costs $0.05 per company checked.',
 			},
 			{
 				name: 'Get Accounts',
@@ -89,6 +94,13 @@ export const operationProperties: INodeProperties[] = [
 				description:
 					'Turn a question in plain words into the Bosco Labs calls that answer it, with their input and maximum price. Free, runs without credentials.',
 			},
+			{
+				name: 'Run Plan',
+				value: 'run',
+				action: 'Run a plan',
+				description:
+					'Run the calls of a plan from Plan, under a hard maximum cost: nothing runs when the worst case is higher. Charged per call at the normal prices.',
+			},
 		],
 		default: 'plan',
 	},
@@ -108,6 +120,23 @@ export const operationProperties: INodeProperties[] = [
 			},
 		],
 		default: 'screen',
+	},
+	{
+		displayName: 'Operation',
+		name: 'operation',
+		type: 'options',
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['tenders'] } },
+		options: [
+			{
+				name: 'Search',
+				value: 'search',
+				action: 'Search EU tenders',
+				description:
+					'Search EU public procurement notices (TED) by keyword, country, CPV code, date and value. Costs $0.002 per notice returned.',
+			},
+		],
+		default: 'search',
 	},
 	{
 		displayName: 'Operation',
@@ -629,6 +658,90 @@ const vatIbanFields: INodeProperties[] = [
 	},
 ];
 
+const tenderFields: INodeProperties[] = [
+	{
+		displayName: 'Keywords',
+		name: 'keywords',
+		type: 'string',
+		displayOptions: show('tenders', 'search'),
+		default: '',
+		placeholder: 'e.g. solar panels',
+		description:
+			'Words that must appear in the notice text. Leave empty to filter only by the fields below.',
+	},
+	{
+		displayName: 'Countries',
+		name: 'countries',
+		type: 'string',
+		displayOptions: show('tenders', 'search'),
+		default: '',
+		placeholder: 'e.g. DE, NL',
+		description: 'ISO 3166 alpha-2 codes of the buyer countries, separated by commas',
+	},
+	{
+		displayName: 'Max Results',
+		name: 'maxResults',
+		type: 'number',
+		typeOptions: { minValue: 1, maxValue: 200 },
+		displayOptions: show('tenders', 'search'),
+		default: 50,
+		description:
+			'The most notices to return (1 to 200). Each notice returned is charged. When the result reaches this number, more may exist: narrow the dates or the CPV codes.',
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		displayOptions: show('tenders', 'search'),
+		default: {},
+		options: [
+			{
+				displayName: 'CPV Codes',
+				name: 'cpvCodes',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. 72, 48000000',
+				description:
+					'Common Procurement Vocabulary codes or prefixes, separated by commas. A short prefix such as 72 covers all IT services.',
+			},
+			{
+				displayName: 'Minimum Value (EUR)',
+				name: 'minValueEur',
+				type: 'number',
+				typeOptions: { minValue: 0 },
+				default: 0,
+				description: 'Only notices with an estimated value of at least this many euros. 0 means no limit.',
+			},
+			{
+				displayName: 'Notice Types',
+				name: 'noticeTypes',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. contract_notice, contract_award',
+				description:
+					'Any of prior_information, contract_notice, contract_award, direct_award_preannouncement, contract_modification, market_consultation, separated by commas. Leave empty for contract notices only.',
+			},
+			{
+				displayName: 'Published From',
+				name: 'publishedFrom',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. 2026-12-01',
+				description: 'The earliest publication date, as YYYY-MM-DD',
+			},
+			{
+				displayName: 'Published To',
+				name: 'publishedTo',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. 2026-12-16',
+				description: 'The latest publication date (inclusive), as YYYY-MM-DD',
+			},
+		],
+	},
+];
+
 const questionFields: INodeProperties[] = [
 	{
 		displayName: 'Question',
@@ -641,6 +754,27 @@ const questionFields: INodeProperties[] = [
 		placeholder: 'e.g. Is Rosneft on the EU sanctions list?',
 		description:
 			'The question in plain words (at most 1000 characters). Returns the calls that answer it, their input and their maximum price. It does not run them.',
+	},
+	{
+		displayName: 'Plan ID',
+		name: 'planId',
+		type: 'string',
+		required: true,
+		displayOptions: show('question', 'run'),
+		default: '',
+		placeholder: 'e.g. {{ $json.plan_id }}',
+		description: 'The plan_id that the Plan operation returned',
+	},
+	{
+		displayName: 'Maximum Cost (USD)',
+		name: 'maxUsd',
+		type: 'number',
+		required: true,
+		typeOptions: { minValue: 0, numberPrecision: 4 },
+		displayOptions: show('question', 'run'),
+		default: 0.1,
+		description:
+			'The most this plan may cost. Nothing runs when its worst case is higher. The answer lists what each call charged.',
 	},
 ];
 
@@ -680,6 +814,7 @@ export const fieldProperties: INodeProperties[] = [
 	...accountsFields,
 	...newUkFields,
 	...sanctionsFields,
+	...tenderFields,
 	...vatIbanFields,
 	...questionFields,
 	...outputFields,

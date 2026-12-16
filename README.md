@@ -1,6 +1,6 @@
 # n8n-nodes-boscolabs
 
-An [n8n](https://n8n.io) community node for [Bosco Labs](https://boscolabs.dev): company checks
+An [n8n](https://n8n.io) community node for [Bosco Labs](https://boscolabs.dev/?src=n8n): company checks
 from official records (company registers, sanctions lists, the EU VIES service), with the
 source URL on every result so a workflow can show where an answer comes from.
 
@@ -17,7 +17,7 @@ Community Nodes > Install**, then enter the package name.
 
 Paid operations need a Bosco Labs API key (prepaid credits, no subscription).
 
-1. Get a key at <https://boscolabs.dev/api.html#key>. New keys come with $5 free credit, once
+1. Get a key at <https://boscolabs.dev/api.html?src=n8n#key>. New keys come with $5 free credit, once
    per verified e-mail and network a month, no card (a later key from the same network that
    month starts at $0).
 2. In n8n, create a **Bosco Labs API** credential and paste the key (it starts with `bl_live_`).
@@ -36,7 +36,9 @@ else. **Question > Plan** runs without a credential.
 | Company | Get New UK Companies | Companies incorporated in the UK on a day or in a date range, filtered by SIC code, location and type. No director data. | $0.002 per company |
 | VAT and IBAN | Check | Valid or not for EU VAT numbers (live from VIES, with the registered name and a name match) and IBANs (structure, check digits, bank code). | $0.002 per number with a definite answer. Malformed and unverified numbers are free. |
 | Sanctions List | Screen | Per name or crypto wallet address: match or no match, the listed entries, aliases, programs and source links, from the OFAC SDN and non-SDN lists, the US Consolidated Screening List, and the UK, EU and UN lists. | $0.01 per name or address |
+| Tender | Search | EU public procurement notices from TED by keyword, buyer country, CPV code, date and value, one row per notice with a source link. | $0.002 per notice |
 | Question | Plan | The Bosco Labs calls that answer a question in plain words, with their input and maximum price. It does not run them. | Free, no key |
+| Question | Run Plan | Runs the calls of a plan under a hard maximum cost in USD; nothing runs when the worst case is higher. | The normal price of each call |
 
 Prices are charged from the credits of your key, per result. **Empty and failed calls are
 free**: a call that returns no rows, is refused or runs into a source that does not answer
@@ -161,7 +163,7 @@ runtime dependencies.
 
 ## Resources
 
-- Bosco Labs API docs: <https://boscolabs.dev/api.html>
+- Bosco Labs API docs: <https://boscolabs.dev/api.html?src=n8n>
 - Tool catalogue with input schemas: <https://api.boscolabs.dev/v1/tools>
 - [n8n community nodes documentation](https://docs.n8n.io/integrations/community-nodes/)
 - Support: support@boscolabs.dev

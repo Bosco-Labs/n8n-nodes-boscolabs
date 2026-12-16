@@ -3,18 +3,65 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Weekly list of new UK companies by SIC code\n\nEvery Monday at 08:00 this lists the companies incorporated in the UK in the last 7 days for your SIC codes, from the Companies House register: number, name, type, incorporation date, SIC codes, registered office and a link to the register page. No director data.\n\n### Setup\n1. Install the community node **n8n-nodes-boscolabs** (nodes panel, or Settings > Community Nodes; see [Install community nodes](https://docs.n8n.io/integrations/community-nodes/installation/)).\n2. Get a Bosco Labs API key at [boscolabs.dev/api.html](https://boscolabs.dev/api.html#key) and save it as a **Bosco Labs API** credential.\n3. Pick that credential in each Bosco Labs node.\n4. In **Get New UK Companies**, set **SIC Codes** (a prefix matches every code below it: `62` is IT and software, `68` real estate, `56101` licensed restaurants). Add **Location** under Additional Fields to narrow to a town or postcode area.\n5. Connect a spreadsheet, CRM or e-mail node after **Keep List Columns**.\n\n### Cost and limit\n$0.002 per company returned, so at most $0.40 per run. One call returns at most 200 companies. When a week holds more, the node shows a hint that the limit was reached: narrow the SIC code or location, or change the schedule to daily and leave both dates empty (the default is yesterday).\n\nDates are UTC. Company types default to Ltd, PLC and LLP.\n\nUses n8n-nodes-boscolabs 0.1.2 or later.",
-        "height": 620,
-        "width": 420,
-        "color": 4
+        "content": "## Weekly list of new UK companies by SIC code\n\nFor sales, recruitment and market-research teams who want each week's newly registered UK companies in their sector, in a Google Sheet.\n\n### How it works\nEvery Monday at 08:00 the Bosco Labs node lists the companies incorporated in the UK in the last 7 days for your SIC codes, from the Companies House register. Each company becomes one sheet row: number, name, incorporation date, SIC codes, registered office and a link to its register page. No director data. Rows are matched on the company number, so a rerun updates rows instead of duplicating them. A week with no matches adds nothing.\n\nCost: $0.002 per company returned, at most $0.40 per run. One call returns at most 200 companies; the node shows a hint when that limit is reached. Dates are UTC.\n\n### Setup\n1. Install the verified community node **n8n-nodes-boscolabs** 0.1.1 or later, on n8n Cloud or self-hosted ([Install community nodes](https://docs.n8n.io/integrations/community-nodes/installation/)).\n2. Get a Bosco Labs API key at [boscolabs.dev/api.html](https://boscolabs.dev/api.html#key), save it as a **Bosco Labs API** credential and pick it in **Get New UK Companies**.\n3. Create a Google Sheet with these headers in row 1: `company_number`, `company_name`, `incorporation_date`, `sic_codes`, `sic_descriptions`, `registered_office_address`, `source_url`.\n4. In **Save to Google Sheet**, connect your Google account and pick that spreadsheet and tab.\n5. In **Get New UK Companies**, set **SIC Codes**: a prefix matches every code below it (`62` IT and software, `68` real estate).\n\n### Customization\n- Add **Location** or **Company Types** (default Ltd, PLC, LLP) under Additional Fields.\n- For busy sectors, schedule it daily and leave both dates empty (yesterday).\n- Replace the sheet with your CRM or e-mail node.",
+        "height": 860,
+        "width": 440
       },
       "id": "98a1f8f5-5fc3-5d9a-8d12-7f7ea72e3258",
-      "name": "Sticky Note",
+      "name": "Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -440,
+        -500,
         -160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Find last week's new companies\nEvery Monday, ask Companies House (via Bosco Labs) for the companies incorporated in the last 7 days with your SIC codes.",
+        "height": 300,
+        "width": 400,
+        "color": 7
+      },
+      "id": "dd80c463-376b-4a4e-a38d-20f617a6bdcf",
+      "name": "Section: Find Companies",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Save each company to your sheet\nKeep seven columns per company, then add or update its row, matched on the company number.",
+        "height": 300,
+        "width": 420,
+        "color": 7
+      },
+      "id": "5ccee12c-ca25-4280-93e2-3429ab55ebd5",
+      "name": "Section: Save to Sheet",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## If the lookup fails\nThe run stops with the reason (API key, credit, an input value or an outage). Set an error workflow in Workflow settings to be alerted.",
+        "height": 260,
+        "width": 420,
+        "color": 7
+      },
+      "id": "0d57d991-c45a-4c75-b2e2-35419408c8ee",
+      "name": "Section: Lookup Failed",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        300
       ]
     },
     {
@@ -61,7 +108,8 @@
       "position": [
         260,
         120
-      ]
+      ],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -121,6 +169,130 @@
         480,
         120
       ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "company_number": "={{ $json.company_number }}",
+            "company_name": "={{ $json.company_name }}",
+            "incorporation_date": "={{ $json.incorporation_date }}",
+            "sic_codes": "={{ $json.sic_codes }}",
+            "sic_descriptions": "={{ $json.sic_descriptions }}",
+            "registered_office_address": "={{ $json.registered_office_address }}",
+            "source_url": "={{ $json.source_url }}"
+          },
+          "matchingColumns": [
+            "company_number"
+          ],
+          "schema": [
+            {
+              "id": "company_number",
+              "displayName": "company_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "company_name",
+              "displayName": "company_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "incorporation_date",
+              "displayName": "incorporation_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sic_codes",
+              "displayName": "sic_codes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sic_descriptions",
+              "displayName": "sic_descriptions",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "registered_office_address",
+              "displayName": "registered_office_address",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "source_url",
+              "displayName": "source_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8c15e600-5628-43ad-a501-093a0e55013a",
+      "name": "Save to Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        700,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=Bosco Labs lookup failed: {{ String($json.error ?? 'unknown error').replace(/\\.\\s*$/, '') }}. The message gives the cause, such as the API key, credit or an input value. Fix it and run the workflow again."
+      },
+      "id": "bfb7db21-f005-4c83-81a9-f15652888c86",
+      "name": "Stop: Lookup Failed",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        560,
+        400
+      ]
     }
   ],
   "connections": {
@@ -140,6 +312,24 @@
         [
           {
             "node": "Keep List Columns",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop: Lookup Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep List Columns": {
+      "main": [
+        [
+          {
+            "node": "Save to Google Sheet",
             "type": "main",
             "index": 0
           }

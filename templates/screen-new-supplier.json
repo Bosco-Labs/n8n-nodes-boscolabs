@@ -1,26 +1,105 @@
 {
-  "name": "Screen a new supplier: register status, insolvency and sanctions, alert on fail or review",
+  "name": "Screen a new supplier: register status, insolvency and sanctions, logged to Google Sheets",
   "nodes": [
     {
       "parameters": {
-        "content": "## Screen a new supplier\n\nRuns one counterparty check on a supplier and builds an alert when a check fails or needs review: register status, insolvency, recent accounts, and sanctions lists (OFAC, UN, UK, EU, US export lists) for the company and, where the register publishes them, its officers.\n\n### Setup\n1. Install the community node **n8n-nodes-boscolabs** (nodes panel, or Settings > Community Nodes; see [Install community nodes](https://docs.n8n.io/integrations/community-nodes/installation/)).\n2. Get a Bosco Labs API key at [boscolabs.dev/api.html](https://boscolabs.dev/api.html#key) and save it as a **Bosco Labs API** credential.\n3. Pick that credential in each Bosco Labs node.\n4. Replace **New Supplier** with your own trigger (procurement form, ERP, spreadsheet row). A registration number or LEI in `supplier` avoids name mix-ups; `country` is optional.\n5. Connect Slack, e-mail or a ticket after **Build Alert**, and your onboarding step after **Supplier Clear**.\n\n### Cost per supplier\n$0.05 per company checked. A name that fits several companies returns candidates and costs nothing (see **Pick the Right Company**).\n\n### Coverage\nInsolvency sources exist for the UK, Poland, France, Germany, the Netherlands, Norway, Finland, Estonia, Ireland, the Czech Republic and Latvia, and for US companies that file with the SEC (their own Form 8-K reports, Item 1.03 Bankruptcy or Receivership). For other countries that check is `unverified`, which means not checked, not safe. The alert lists `unverified` checks too. This is a screening aid, not a compliance decision: review every fail and review.\n\nUses n8n-nodes-boscolabs 0.1.2 or later.",
-        "height": 680,
-        "width": 420,
-        "color": 4
+        "content": "## Screen a new supplier and log the result\n\n### How it works\nFor procurement and accounts payable teams onboarding a supplier. One Bosco Labs counterparty check looks the supplier up in official registers and checks register status, insolvency, recent accounts and sanctions lists (OFAC, UN, UK, EU, US export lists) for the company and, where the register publishes them, its officers. Each supplier ends in one outcome (needs attention, clear, pick the right company, or check did not run) and is appended as a dated row with source links to a Google Sheet.\n\n**Cost:** $0.05 per company checked. A name that fits several companies returns candidates and costs nothing.\n\n**Limits:** insolvency is checked for the UK, Poland, France, Germany, the Netherlands, Norway, Finland, Estonia, Ireland, the Czech Republic, Latvia, Slovakia, Belgium and US companies that file with the SEC. Where no source covers the company, that check is `unverified`: not checked, not safe. This is a screening aid, not a compliance decision.\n\n### Setup\n1. Install the verified community node **n8n-nodes-boscolabs** 0.1.2 or later, on n8n Cloud or self-hosted ([Install community nodes](https://docs.n8n.io/integrations/community-nodes/installation/)).\n2. Get an API key at [boscolabs.dev/api.html](https://boscolabs.dev/api.html#key), save it as a **Bosco Labs API** credential and pick it in **Check Supplier**.\n3. Make a Google Sheet whose first row is: `checked_at`, `supplier`, `company`, `outcome`, `details`, `unverified_checks`, `source_url`.\n4. In **Log Screening Result**, connect your Google account and pick that spreadsheet and sheet.\n5. Fill in **New Supplier** and run. Prefer the registration number or LEI: a name is matched to the closest company, so check `company` in the row.\n\n### Customization\n- Replace the manual trigger with a form, ERP or sheet trigger; keep **New Supplier** to map its fields.\n- Add Gmail or Slack after **Needs Attention** to be told about fails and reviews.\n- Each run appends a new row; screening again adds to the supplier's history.",
+        "height": 1000,
+        "width": 560
       },
       "id": "54dd422b-756f-5600-b81b-46e3065810c7",
-      "name": "Sticky Note",
+      "name": "Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -440,
-        -180
+        -620,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Supplier to check\nA registration number or LEI (matched exactly), or a name, and an optional two-letter country code. The sample is Carillion plc by its UK company number. A name is matched to the closest company: check the `company` column.",
+        "height": 1000,
+        "width": 440,
+        "color": 7
+      },
+      "id": "372dd6ca-7dc7-50e6-8322-8c40e1f350f1",
+      "name": "Section: Input",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Counterparty check\nOne call, $0.05 per company. If the call fails, the supplier is still logged.",
+        "height": 1000,
+        "width": 240,
+        "color": 7
+      },
+      "id": "4908e01e-6877-537b-a1ca-25651498e33c",
+      "name": "Section: Check",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Sort the result\nA name that fits several companies is set aside. A found company is split on any fail or review.",
+        "height": 1000,
+        "width": 400,
+        "color": 7
+      },
+      "id": "f4155caa-df9a-51bb-b8f5-bf8845c7dc95",
+      "name": "Section: Sort",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Build the row\nEvery outcome fills the same seven columns, with the reason in `details`.",
+        "height": 1000,
+        "width": 240,
+        "color": 7
+      },
+      "id": "55b74246-3756-510c-b5aa-6a48bba00123",
+      "name": "Section: Outcomes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Log to Google Sheets\nAppends one dated row per supplier to the sheet you pick.",
+        "height": 1000,
+        "width": 280,
+        "color": 7
+      },
+      "id": "8e930526-f2db-5389-93a0-5e15f9dd33de",
+      "name": "Section: Log",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1380,
+        -300
       ]
     },
     {
       "parameters": {},
       "id": "cdf135ab-a262-58c4-a087-3b7cbd3f7462",
-      "name": "When clicking 'Execute workflow'",
+      "name": "Start Screening",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
@@ -35,7 +114,7 @@
             {
               "id": "035acd2e-351a-5314-bbda-2966c082e0cc",
               "name": "supplier",
-              "value": "Carillion plc",
+              "value": "03782379",
               "type": "string"
             },
             {
@@ -73,9 +152,10 @@
       "type": "n8n-nodes-boscolabs.boscoLabs",
       "typeVersion": 1,
       "position": [
-        480,
+        500,
         120
-      ]
+      ],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -106,7 +186,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        700,
+        740,
         120
       ]
     },
@@ -148,7 +228,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        920,
+        960,
         20
       ]
     },
@@ -157,27 +237,45 @@
         "assignments": {
           "assignments": [
             {
-              "id": "c3876bb2-8426-50e1-90cc-165571ed1fec",
-              "name": "alert",
-              "value": "={{ 'Supplier check needs attention: ' + $json.company.legal_name + ' (' + $json.summary.fail + ' fail, ' + $json.summary.review + ' review)' }}",
+              "id": "2dcfe44c-d439-5ce3-80dd-6e0d465ee6d8",
+              "name": "checked_at",
+              "value": "={{ $now.toISO() }}",
               "type": "string"
             },
             {
-              "id": "d23d5050-2712-5147-8117-a2c533c5f315",
+              "id": "7afc2fe2-5fd3-59ba-ac75-e84c57a8bbb0",
+              "name": "supplier",
+              "value": "={{ $json.query ?? $('New Supplier').item.json.supplier }}",
+              "type": "string"
+            },
+            {
+              "id": "dabbc5ea-b497-5ce0-b762-2b34537beb0a",
+              "name": "company",
+              "value": "={{ $json.company.legal_name }}",
+              "type": "string"
+            },
+            {
+              "id": "a1f1609d-15bf-5e98-b7c1-3c249e622609",
+              "name": "outcome",
+              "value": "needs attention",
+              "type": "string"
+            },
+            {
+              "id": "28b1f219-dadd-5e4b-ab46-004d716577e0",
               "name": "details",
-              "value": "={{ $json.checks.filter(c => ['fail', 'review'].includes(c.status)).map(c => c.check + ': ' + c.status + '. ' + c.detail + (c.source_url ? ' Source: ' + c.source_url : '')).join('\\n') }}",
+              "value": "={{ $json.summary.fail + ' fail, ' + $json.summary.review + ' review. ' + $json.checks.filter(c => ['fail', 'review'].includes(c.status)).map(c => c.check + ': ' + c.status + '. ' + c.detail + (c.source_url ? ' Source: ' + c.source_url : '')).join('\\n') }}",
               "type": "string"
             },
             {
-              "id": "b65930bf-bdb5-5ecb-8bd1-f660b7fe5a82",
+              "id": "8569d351-2486-54cf-8703-5e7c9d5fc5dc",
               "name": "unverified_checks",
-              "value": "={{ $json.summary.unverified_checks.join(', ') }}",
+              "value": "={{ ($json.summary.unverified_checks ?? []).join(', ') }}",
               "type": "string"
             },
             {
-              "id": "2148c3f2-147e-56a3-9dba-9d15e4663fb7",
+              "id": "fc374eb8-312f-51c6-be91-c33ab0c3c9e0",
               "name": "source_url",
-              "value": "={{ $json.source_url }}",
+              "value": "={{ $json.source_url ?? '' }}",
               "type": "string"
             }
           ]
@@ -185,11 +283,11 @@
         "options": {}
       },
       "id": "ec73d197-73e9-5716-96b3-7764873e16e1",
-      "name": "Build Alert",
+      "name": "Needs Attention",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1140,
+        1180,
         -80
       ]
     },
@@ -198,21 +296,45 @@
         "assignments": {
           "assignments": [
             {
-              "id": "c107d668-4fcb-5985-82b6-1aec8126620b",
-              "name": "result",
-              "value": "={{ 'No fail or review for ' + $json.company.legal_name }}",
+              "id": "ed6f8e24-50ff-56ff-a672-4ba2b7023460",
+              "name": "checked_at",
+              "value": "={{ $now.toISO() }}",
               "type": "string"
             },
             {
-              "id": "b65930bf-bdb5-5ecb-8bd1-f660b7fe5a82",
+              "id": "04acd50c-012d-5de7-8ad4-4be9a72937c7",
+              "name": "supplier",
+              "value": "={{ $json.query ?? $('New Supplier').item.json.supplier }}",
+              "type": "string"
+            },
+            {
+              "id": "da396a30-8d67-5c96-a375-33574294e15d",
+              "name": "company",
+              "value": "={{ $json.company.legal_name }}",
+              "type": "string"
+            },
+            {
+              "id": "415e40e8-64c2-514d-9652-3c42c5f7e9d1",
+              "name": "outcome",
+              "value": "clear",
+              "type": "string"
+            },
+            {
+              "id": "6c253da6-3725-51b4-8740-1a86b8aeb790",
+              "name": "details",
+              "value": "No fail or review. Checks listed as unverified were not checked (no source, no data or a source did not answer); they are not a pass.",
+              "type": "string"
+            },
+            {
+              "id": "0fb9e755-c168-5c06-9279-dc1279f1ec30",
               "name": "unverified_checks",
-              "value": "={{ $json.summary.unverified_checks.join(', ') }}",
+              "value": "={{ ($json.summary.unverified_checks ?? []).join(', ') }}",
               "type": "string"
             },
             {
-              "id": "2148c3f2-147e-56a3-9dba-9d15e4663fb7",
+              "id": "29a5d21f-f354-5b26-b3f8-65d7041e99e5",
               "name": "source_url",
-              "value": "={{ $json.source_url }}",
+              "value": "={{ $json.source_url ?? '' }}",
               "type": "string"
             }
           ]
@@ -224,7 +346,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1140,
+        1180,
         120
       ]
     },
@@ -233,15 +355,45 @@
         "assignments": {
           "assignments": [
             {
-              "id": "c107d668-4fcb-5985-82b6-1aec8126620b",
-              "name": "result",
-              "value": "={{ $json.message ?? 'Several companies fit this name. Run the check again with a registration number or LEI.' }}",
+              "id": "a1e27b51-9c40-51af-a0ad-498f4dc39e2b",
+              "name": "checked_at",
+              "value": "={{ $now.toISO() }}",
               "type": "string"
             },
             {
-              "id": "4f5815e1-b5d9-56a4-b2e7-920bffb0cd16",
-              "name": "candidates",
-              "value": "={{ ($json.candidates ?? []).map(c => [c.legal_name, c.country, c.registration_number ?? c.lei].filter(Boolean).join(' / ')).join('\\n') }}",
+              "id": "1dcd509a-e68e-5b3f-8205-9cbfe6b1b9bf",
+              "name": "supplier",
+              "value": "={{ $json.query ?? $('New Supplier').item.json.supplier }}",
+              "type": "string"
+            },
+            {
+              "id": "26dacee0-b137-5604-8f6a-d89639de716d",
+              "name": "company",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "806abfc9-1b50-5f8e-86cc-f30d80dfe357",
+              "name": "outcome",
+              "value": "pick the right company",
+              "type": "string"
+            },
+            {
+              "id": "e0411720-06d6-546f-b853-0f4d64789b88",
+              "name": "details",
+              "value": "={{ ($json.message ?? 'Several companies fit this name. Run the check again with a registration number or LEI.') + '\\n' + ($json.candidates ?? []).map(c => [c.legal_name, c.country, c.registration_number ?? c.lei].filter(Boolean).join(' / ')).join('\\n') }}",
+              "type": "string"
+            },
+            {
+              "id": "f1714f02-120e-5f75-9710-926400b99a2b",
+              "name": "unverified_checks",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "ecab40ad-85de-5c7c-8a0f-752beff2fcb5",
+              "name": "source_url",
+              "value": "={{ $json.source_url ?? '' }}",
               "type": "string"
             }
           ]
@@ -253,13 +405,176 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        920,
-        280
+        1180,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "568ac371-8ae0-57f6-b35c-806c0b5a82b8",
+              "name": "checked_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "5f4b1bc7-57b7-59b4-a755-08299869e48d",
+              "name": "supplier",
+              "value": "={{ $('New Supplier').item.json.supplier }}",
+              "type": "string"
+            },
+            {
+              "id": "149bf320-770a-5faa-ac0f-1376a7a49a46",
+              "name": "company",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "c121d847-1704-50b5-aed5-623cb024a058",
+              "name": "outcome",
+              "value": "check did not run",
+              "type": "string"
+            },
+            {
+              "id": "716dcece-c5ff-5fea-83df-aa3d4e537b7d",
+              "name": "details",
+              "value": "={{ 'The Bosco Labs check did not run: ' + String($json.error?.message ?? $json.error ?? 'unknown error').replace(/\\.\\s*$/, '') + '. Fix the cause in the message and run it again.' }}",
+              "type": "string"
+            },
+            {
+              "id": "879a9b88-9097-5ff1-951d-965e98880fa9",
+              "name": "unverified_checks",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "2c6ba715-752b-5ede-b31a-d81dec4d558b",
+              "name": "source_url",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e0fc9aae-ddc5-5fb1-9a24-06c23438b8f7",
+      "name": "Check Did Not Run",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1180,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "checked_at": "={{ $json.checked_at }}",
+            "supplier": "={{ $json.supplier }}",
+            "company": "={{ $json.company }}",
+            "outcome": "={{ $json.outcome }}",
+            "details": "={{ $json.details }}",
+            "unverified_checks": "={{ $json.unverified_checks }}",
+            "source_url": "={{ $json.source_url }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "checked_at",
+              "displayName": "checked_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "supplier",
+              "displayName": "supplier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outcome",
+              "displayName": "outcome",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "unverified_checks",
+              "displayName": "unverified_checks",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_url",
+              "displayName": "source_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "18a7caf7-aea8-5934-b7aa-1a42e46e1107",
+      "name": "Log Screening Result",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1460,
+        220
       ]
     }
   ],
   "connections": {
-    "When clicking 'Execute workflow'": {
+    "Start Screening": {
       "main": [
         [
           {
@@ -289,6 +604,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Check Did Not Run",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -314,7 +636,7 @@
       "main": [
         [
           {
-            "node": "Build Alert",
+            "node": "Needs Attention",
             "type": "main",
             "index": 0
           }
@@ -322,6 +644,50 @@
         [
           {
             "node": "Supplier Clear",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Attention": {
+      "main": [
+        [
+          {
+            "node": "Log Screening Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supplier Clear": {
+      "main": [
+        [
+          {
+            "node": "Log Screening Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick the Right Company": {
+      "main": [
+        [
+          {
+            "node": "Log Screening Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Did Not Run": {
+      "main": [
+        [
+          {
+            "node": "Log Screening Result",
             "type": "main",
             "index": 0
           }

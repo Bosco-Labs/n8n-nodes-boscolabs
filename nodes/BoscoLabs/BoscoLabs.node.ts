@@ -9,7 +9,12 @@ import type {
 	JsonObject,
 	NodeExecutionHint,
 } from 'n8n-workflow';
-import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
+import {
+	NodeApiError,
+	NodeConnectionTypes,
+	NodeOperationError,
+	sleep,
+} from 'n8n-workflow';
 
 import { fieldProperties, operationProperties, resourceProperty } from './descriptions';
 import {
@@ -17,6 +22,7 @@ import {
 	BoscoInputError,
 	buildRequest,
 	describeFailure,
+	retryDelayMs,
 	simplifyRow,
 	USER_AGENT,
 } from './request';
@@ -35,7 +41,7 @@ export class BoscoLabs implements INodeType {
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		description:
-			'Check companies against official registers, sanctions lists and VIES, with a source link per result',
+			'KYB and counterparty checks against official registers (Companies House and more), sanctions lists, VAT (VIES) and IBAN, plus EU tenders, with a source link per result',
 		defaults: {
 			name: 'Bosco Labs',
 		},
@@ -48,7 +54,16 @@ export class BoscoLabs implements INodeType {
 				required: true,
 				displayOptions: {
 					show: {
-						resource: ['company', 'sanctions', 'vatIban'],
+						operation: [
+								'checkCounterparty',
+								'getReport',
+								'getAccounts',
+								'getNewUk',
+								'screen',
+								'check',
+								'search',
+								'run',
+							],
 					},
 				},
 			},
@@ -89,15 +104,23 @@ export class BoscoLabs implements INodeType {
 					timeout: TIMEOUT_MS,
 				};
 
-				let response: IN8nHttpFullResponse;
-				try {
-					response = (
-						request.authenticated
-							? await this.helpers.httpRequestWithAuthentication.call(this, CREDENTIAL, options)
-							: await this.helpers.httpRequest(options)
-					) as IN8nHttpFullResponse;
-				} catch (error) {
-					throw new NodeApiError(this.getNode(), error as JsonObject, { itemIndex });
+				const send = async (): Promise<IN8nHttpFullResponse> => {
+					try {
+						return (
+							request.authenticated
+								? await this.helpers.httpRequestWithAuthentication.call(this, CREDENTIAL, options)
+								: await this.helpers.httpRequest(options)
+						) as IN8nHttpFullResponse;
+					} catch (error) {
+						throw new NodeApiError(this.getNode(), error as JsonObject, { itemIndex });
+					}
+				};
+
+				let response = await send();
+				if (response.statusCode === 429) {
+					// rate limited (trial keys: 10 calls a minute): wait as told, then try once more
+					await sleep(retryDelayMs(response.headers));
+					response = await send();
 				}
 
 				if (response.statusCode >= 400) {

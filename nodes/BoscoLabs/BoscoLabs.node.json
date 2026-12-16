@@ -2,11 +2,12 @@
 	"node": "n8n-nodes-boscolabs.boscoLabs",
 	"nodeVersion": "1.0",
 	"codexVersion": "1.0",
+	"alias": ["KYB", "VAT", "IBAN", "sanctions", "Companies House", "due diligence", "counterparty", "tenders", "TED"],
 	"categories": ["Finance & Accounting", "Data & Storage"],
 	"resources": {
 		"credentialDocumentation": [
 			{
-				"url": "https://boscolabs.dev/api.html#key"
+				"url": "https://boscolabs.dev/api.html?src=n8n#key"
 			}
 		],
 		"primaryDocumentation": [

@@ -326,6 +326,7 @@ const TOOL_OF = {
 	'company:getNewUk': 'uk-new-companies',
 	'sanctions:screen': 'sanctions-screening',
 	'vatIban:check': 'vat-iban-check',
+	'tenders:search': 'eu-tenders',
 };
 const NOT_API_FIELDS = new Set(['additionalFields', 'pricingNotice', 'accountsNotice']);
 
@@ -402,9 +403,60 @@ test('description: credentials are required for paid resources and hidden for th
 	const [credential] = description.credentials;
 	assert.equal(credential.name, 'boscoLabsApi');
 	assert.equal(credential.required, true);
-	assert.deepEqual([...credential.displayOptions.show.resource].sort(), [
-		'company',
-		'sanctions',
-		'vatIban',
+	// shown for every operation except the free planner
+	assert.deepEqual([...credential.displayOptions.show.operation].sort(), [
+		'check',
+		'checkCounterparty',
+		'getAccounts',
+		'getNewUk',
+		'getReport',
+		'run',
+		'screen',
+		'search',
 	]);
+	assert.ok(!credential.displayOptions.show.operation.includes('plan'));
+});
+
+test('request: EU tenders search builds the TED filters', async () => {
+	const { calls } = await run({
+		params: {
+			resource: 'tenders',
+			operation: 'search',
+			keywords: 'solar',
+			countries: 'DE, nl',
+			maxResults: 20,
+			additionalFields: { cpvCodes: '72, 48000000', publishedFrom: '2026-12-01T00:00:00Z', minValueEur: 100000 },
+			simplify: true,
+		},
+	});
+	assert.equal(calls[0].options.url, 'https://api.boscolabs.dev/v1/eu-tenders');
+	assert.deepEqual(calls[0].options.body, {
+		keywords: 'solar',
+		countries: ['DE', 'nl'],
+		cpvCodes: ['72', '48000000'],
+		publishedFrom: '2026-12-01',
+		minValueEur: 100000,
+		maxResults: 20,
+	});
+	assertMatchesContract('eu-tenders', calls[0].options.body);
+});
+
+test('request: Run Plan needs a positive maximum cost and sends nothing otherwise', async () => {
+	const { error, calls } = await run({
+		params: { resource: 'question', operation: 'run', planId: 'p', maxUsd: 0 },
+	});
+	assert.equal(calls.length, 0);
+	assert.match(error.message, /Maximum Cost/);
+});
+
+test('request: the node and the credential test identify themselves as 0.2.0', () => {
+	assert.equal(VERSION, pkg.version);
+	const { BoscoLabsApi } = require('../dist/credentials/BoscoLabsApi.credentials.js');
+	assert.match(new BoscoLabsApi().test.request.headers['User-Agent'], /n8n-nodes-boscolabs\/0\.2\.0/);
+});
+
+test('links in the node point to boscolabs.dev with src=n8n', () => {
+	const { describeFailure } = require('../dist/nodes/BoscoLabs/request.js');
+	const text = describeFailure(401, { error: { code: 'bad_key', message: 'x' } }).description;
+	assert.match(text, /boscolabs\.dev\/api\.html\?src=n8n#key/);
 });

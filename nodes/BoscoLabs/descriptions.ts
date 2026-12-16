@@ -718,9 +718,9 @@ const tenderFields: INodeProperties[] = [
 				name: 'noticeTypes',
 				type: 'string',
 				default: '',
-				placeholder: 'e.g. contract_notice, contract_award',
+				placeholder: 'e.g. contract_notice, contract_award (or all)',
 				description:
-					'Any of prior_information, contract_notice, contract_award, direct_award_preannouncement, contract_modification, market_consultation, separated by commas. Leave empty for contract notices only.',
+					'Any of prior_information, contract_notice, contract_award, direct_award_preannouncement, contract_modification, market_consultation, separated by commas, or all for every type. Leave empty for contract notices only.',
 			},
 			{
 				displayName: 'Published From',

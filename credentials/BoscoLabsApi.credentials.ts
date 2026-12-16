@@ -43,7 +43,7 @@ export class BoscoLabsApi implements ICredentialType {
 			baseURL: 'https://api.boscolabs.dev',
 			url: '/v1/me',
 			method: 'GET',
-			headers: { 'User-Agent': 'n8n-nodes-boscolabs/0.2.0 (credential test)' },
+			headers: { 'User-Agent': 'n8n-nodes-boscolabs/0.2.1 (credential test)' },
 		},
 	};
 }

@@ -4,7 +4,7 @@ import { jsonParse } from 'n8n-workflow';
 export const API_BASE_URL = 'https://api.boscolabs.dev';
 
 /** Sent as User-Agent so the API can count calls per client; keep in step with package.json. */
-export const VERSION = '0.2.0';
+export const VERSION = '0.2.1';
 export const USER_AGENT = `n8n-nodes-boscolabs/${VERSION}`;
 
 /** Reads one node parameter of the current item; `fallback` is returned when it is not set. */
@@ -232,8 +232,10 @@ function euTenders(get: ParameterReader): IDataObject {
 	if (extra.minValueEur !== undefined && extra.minValueEur !== 0) {
 		body.minValueEur = integer('Minimum Value (EUR)', extra.minValueEur, 1, 1_000_000_000_000);
 	}
-	// an empty list is meaningful: every notice type, not only contract notices
-	if (extra.noticeTypes !== undefined) body.noticeTypes = toList(extra.noticeTypes);
+	// empty = the API default (contract notices only, as the field's help says); "all" = every type
+	const noticeTypes = toList(extra.noticeTypes);
+	if (noticeTypes.length === 1 && noticeTypes[0].toLowerCase() === 'all') body.noticeTypes = [];
+	else if (noticeTypes.length > 0) body.noticeTypes = noticeTypes;
 	body.maxResults = integer('Max Results', get('maxResults', 50), 1, 200);
 	return body;
 }

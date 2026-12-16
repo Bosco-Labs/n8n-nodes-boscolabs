@@ -441,6 +441,28 @@ test('request: EU tenders search builds the TED filters', async () => {
 	assertMatchesContract('eu-tenders', calls[0].options.body);
 });
 
+test('request: empty Notice Types keeps the API default, "all" asks for every type', async () => {
+	const body = async (noticeTypes) => {
+		const { calls } = await run({
+			params: {
+				resource: 'tenders',
+				operation: 'search',
+				keywords: 'solar',
+				countries: '',
+				maxResults: 10,
+				additionalFields: { noticeTypes },
+				simplify: true,
+			},
+		});
+		assertMatchesContract('eu-tenders', calls[0].options.body);
+		return calls[0].options.body;
+	};
+	assert.equal('noticeTypes' in (await body('')), false);
+	assert.equal('noticeTypes' in (await body(' , ')), false);
+	assert.deepEqual((await body('All')).noticeTypes, []);
+	assert.deepEqual((await body('contract_award, contract_notice')).noticeTypes, ['contract_award', 'contract_notice']);
+});
+
 test('request: Run Plan needs a positive maximum cost and sends nothing otherwise', async () => {
 	const { error, calls } = await run({
 		params: { resource: 'question', operation: 'run', planId: 'p', maxUsd: 0 },
@@ -449,10 +471,10 @@ test('request: Run Plan needs a positive maximum cost and sends nothing otherwis
 	assert.match(error.message, /Maximum Cost/);
 });
 
-test('request: the node and the credential test identify themselves as 0.2.0', () => {
+test('request: the node and the credential test identify themselves as 0.2.1', () => {
 	assert.equal(VERSION, pkg.version);
 	const { BoscoLabsApi } = require('../dist/credentials/BoscoLabsApi.credentials.js');
-	assert.match(new BoscoLabsApi().test.request.headers['User-Agent'], /n8n-nodes-boscolabs\/0\.2\.0/);
+	assert.match(new BoscoLabsApi().test.request.headers['User-Agent'], /n8n-nodes-boscolabs\/0\.2\.1/);
 });
 
 test('links in the node point to boscolabs.dev with src=n8n', () => {

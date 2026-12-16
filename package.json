@@ -1,7 +1,7 @@
 {
 	"name": "n8n-nodes-boscolabs",
-	"version": "0.1.2",
-	"description": "n8n community node for the Bosco Labs API: counterparty (KYB) checks, company reports and accounts, EU VAT and IBAN validation, sanctions screening and new UK companies, from official registers with a source URL on every row.",
+	"version": "0.2.0",
+	"description": "n8n community node for the Bosco Labs API: counterparty (KYB) checks, company reports and accounts, EU VAT and IBAN validation, sanctions screening, new UK companies and EU public tenders, from official registers with a source URL on every row.",
 	"license": "MIT",
 	"homepage": "https://boscolabs.dev",
 	"keywords": [
@@ -13,7 +13,8 @@
 		"vat",
 		"iban",
 		"companies-house",
-		"due-diligence"
+		"due-diligence",
+		"tenders"
 	],
 	"author": {
 		"name": "Bosco Labs",

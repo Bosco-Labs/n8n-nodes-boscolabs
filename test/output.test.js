@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { run, ok } = require('./helpers.js');
-const { SIMPLE_FIELDS } = require('../dist/nodes/BoscoLabs/request.js');
+const { SIMPLE_FIELDS, simplifyRow } = require('../dist/nodes/BoscoLabs/request.js');
 
 // Shapes follow recorded answers of the live API (shortened); company names are public companies.
 const COUNTERPARTY_ROW = {
@@ -388,3 +388,101 @@ for (const c of REFUSED_BEFORE_SENDING) {
 		assert.ok(error.description, 'says how to get unstuck');
 	});
 }
+
+test('output: Simplify keeps the report sections the user picked', () => {
+	const row = {
+		query: 'X',
+		identity: { name: 'X' },
+		people: [{ name: 'A' }],
+		us: { filings: [] },
+		insolvency: { notices: [] },
+		charges: [{ id: 1 }],
+		appointments: [{ company: 'Y' }],
+		internal_note: 'dropped',
+	};
+	const simple = simplifyRow('company-check', row);
+	for (const key of ['people', 'us', 'insolvency', 'charges', 'appointments', 'identity']) {
+		assert.deepEqual(simple[key], row[key], key);
+	}
+	assert.equal(simple.internal_note, undefined);
+});
+
+test('output: a 429 waits for Retry-After and retries once', async () => {
+	const answers = [
+		{ statusCode: 429, headers: { 'retry-after': '0' }, body: { error: { code: 'rate_limited', message: 'slow down' } } },
+		ok({ rows: [{ query: 'X' }], count: 1, warnings: [], message: '', charged_usd: 0.05 }),
+	];
+	const { output, error, calls } = await run({
+		params: { resource: 'company', operation: 'checkCounterparty', query: 'X', simplify: true },
+		respond: (_options, index) => answers[index],
+	});
+	assert.equal(error, undefined);
+	assert.equal(calls.length, 2);
+	assert.equal(output.length, 1);
+});
+
+test('output: a second 429 is reported, not retried again', async () => {
+	const { error, calls } = await run({
+		params: { resource: 'company', operation: 'checkCounterparty', query: 'X', simplify: true },
+		respond: () => ({ statusCode: 429, headers: { 'retry-after': '0' }, body: { error: { code: 'rate_limited', message: 'slow down' } } }),
+	});
+	assert.equal(calls.length, 2);
+	assert.equal(error.name, 'NodeApiError');
+});
+
+test('output: retryDelayMs reads seconds and dates, capped', () => {
+	const { retryDelayMs } = require('../dist/nodes/BoscoLabs/request.js');
+	assert.equal(retryDelayMs({ 'Retry-After': '7' }), 7000);
+	assert.equal(retryDelayMs({}), 6000);
+	assert.equal(retryDelayMs({ 'retry-after': '999' }), 65000);
+	const now = Date.parse('2026-12-16T10:00:00Z');
+	assert.equal(retryDelayMs({ 'retry-after': 'Wed, 16 Dec 2026 10:00:09 GMT' }, now), 9000);
+});
+
+test('output: a 502 with no free partial answers left says so and when they reset', async () => {
+	const { error } = await run({
+		params: { resource: 'company', operation: 'checkCounterparty', query: 'X', simplify: true },
+		respond: () =>
+			ok({}) && {
+				statusCode: 502,
+				headers: {},
+				body: {
+					error: {
+						code: 'source_failed',
+						message: 'Not checked: a source could not be read. Nothing was charged.',
+						free_partial_answers_left: 0,
+						free_partial_answers_reset_at: '2026-12-17T00:00:00Z',
+					},
+				},
+			},
+	});
+	assert.match(error.description, /free partial answers for this key are used up/);
+	assert.match(error.description, /2026-12-17T00:00:00Z/);
+});
+
+test('output: a plain 502 gets no used-up hint', async () => {
+	const { error } = await run({
+		params: { resource: 'company', operation: 'checkCounterparty', query: 'X', simplify: true },
+		respond: () => ({ statusCode: 502, headers: {}, body: { error: { code: 'source_failed', message: 'x' } } }),
+	});
+	assert.doesNotMatch(error.description, /used up/);
+});
+
+test('output: tender rows are simplified and keep the source link', () => {
+	const row = { notice_id: '1-2026', title: 'T', buyer_name: 'B', description: 'long', source_url: 'https://ted.europa.eu/x' };
+	const simple = simplifyRow('eu-tenders', row);
+	assert.equal(simple.source_url, row.source_url);
+	assert.equal(simple.description, undefined);
+	assert.ok(SIMPLE_FIELDS['eu-tenders'].length <= 10);
+});
+
+test('output: Run Plan returns the whole answer as one item', async () => {
+	const body = { plan_id: 'p', sections: [], receipt: { charged_usd: 0.01 } };
+	const { output, calls } = await run({
+		params: { resource: 'question', operation: 'run', planId: 'p', maxUsd: 0.1 },
+		respond: () => ok(body),
+	});
+	assert.equal(calls[0].options.url, 'https://api.boscolabs.dev/v1/run');
+	assert.deepEqual(calls[0].options.body, { plan_id: 'p', max_usd: 0.1 });
+	assert.deepEqual(output[0].json, body);
+});

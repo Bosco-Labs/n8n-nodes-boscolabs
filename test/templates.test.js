@@ -1,7 +1,8 @@
 'use strict';
 
-// The workflow templates must import cleanly: valid JSON, only this node and core n8n nodes,
-// every Bosco Labs node set to an operation and to fields that exist, every connection resolved.
+// The workflow templates must import cleanly: valid JSON, only this node and the built-in n8n
+// nodes listed in CORE (Google Sheets and Stop and Error included), every Bosco Labs node set to
+// an operation and to fields that exist, every connection resolved.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -19,6 +20,8 @@ const CORE = new Set([
 	'n8n-nodes-base.if',
 	'n8n-nodes-base.set',
 	'n8n-nodes-base.stickyNote',
+	'n8n-nodes-base.googleSheets',
+	'n8n-nodes-base.stopAndError',
 ]);
 const EXPECTED = [
 	'screen-new-supplier.json',
@@ -47,7 +50,7 @@ test('templates: the three workflows are there, each listed in templates/README.
 for (const file of EXPECTED) {
 	const workflow = JSON.parse(fs.readFileSync(path.join(DIR, file), 'utf8'));
 
-	test(`templates: ${file} uses this node and core nodes only, with a setup note`, () => {
+	test(`templates: ${file} uses this node and allowed built-in nodes only, with a setup note`, () => {
 		assert.ok(workflow.name.length > 10);
 		const names = workflow.nodes.map((n) => n.name);
 		assert.equal(new Set(names).size, names.length, 'node names are unique');

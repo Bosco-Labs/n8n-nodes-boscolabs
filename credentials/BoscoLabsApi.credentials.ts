@@ -13,7 +13,7 @@ export class BoscoLabsApi implements ICredentialType {
 
 	icon: Icon = { light: 'file:../icons/boscolabs.svg', dark: 'file:../icons/boscolabs.dark.svg' };
 
-	documentationUrl = 'https://boscolabs.dev/api.html';
+	documentationUrl = 'https://boscolabs.dev/api.html?src=n8n';
 
 	properties: INodeProperties[] = [
 		{
@@ -25,7 +25,7 @@ export class BoscoLabsApi implements ICredentialType {
 			default: '',
 			placeholder: 'e.g. bl_live_...',
 			description:
-				'Your Bosco Labs API key (prepaid credits). Get one at <a href="https://boscolabs.dev/api.html#key" target="_blank">boscolabs.dev/api.html</a>. The credential test reads your balance and costs nothing.',
+				'Your Bosco Labs API key (prepaid credits). Get one at <a href="https://boscolabs.dev/api.html?src=n8n#key" target="_blank">boscolabs.dev/api.html</a>. The credential test reads your balance and costs nothing.',
 		},
 	];
 
@@ -43,6 +43,7 @@ export class BoscoLabsApi implements ICredentialType {
 			baseURL: 'https://api.boscolabs.dev',
 			url: '/v1/me',
 			method: 'GET',
+			headers: { 'User-Agent': 'n8n-nodes-boscolabs/0.2.0 (credential test)' },
 		},
 	};
 }

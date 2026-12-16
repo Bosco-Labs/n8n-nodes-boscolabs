@@ -4,7 +4,7 @@ import { jsonParse } from 'n8n-workflow';
 export const API_BASE_URL = 'https://api.boscolabs.dev';
 
 /** Sent as User-Agent so the API can count calls per client; keep in step with package.json. */
-export const VERSION = '0.1.2';
+export const VERSION = '0.2.0';
 export const USER_AGENT = `n8n-nodes-boscolabs/${VERSION}`;
 
 /** Reads one node parameter of the current item; `fallback` is returned when it is not set. */
@@ -219,6 +219,37 @@ function vatIbanCheck(get: ParameterReader): IDataObject {
 	return body;
 }
 
+function euTenders(get: ParameterReader): IDataObject {
+	const extra = collection(get, 'additionalFields');
+	const body: IDataObject = {};
+	setText(body, 'keywords', get('keywords', ''));
+	const countries = toList(get('countries', ''));
+	if (countries.length > 0) body.countries = countries;
+	const cpvCodes = toList(extra.cpvCodes);
+	if (cpvCodes.length > 0) body.cpvCodes = cpvCodes;
+	setText(body, 'publishedFrom', isoDate('Published From', extra.publishedFrom));
+	setText(body, 'publishedTo', isoDate('Published To', extra.publishedTo));
+	if (extra.minValueEur !== undefined && extra.minValueEur !== 0) {
+		body.minValueEur = integer('Minimum Value (EUR)', extra.minValueEur, 1, 1_000_000_000_000);
+	}
+	// an empty list is meaningful: every notice type, not only contract notices
+	if (extra.noticeTypes !== undefined) body.noticeTypes = toList(extra.noticeTypes);
+	body.maxResults = integer('Max Results', get('maxResults', 50), 1, 200);
+	return body;
+}
+
+function runPlan(get: ParameterReader): IDataObject {
+	const planId = required('Plan ID', get('planId', ''));
+	const maxUsd = Number(text(get('maxUsd', 0)));
+	if (!Number.isFinite(maxUsd) || maxUsd <= 0 || maxUsd >= 1e9) {
+		throw new BoscoInputError(
+			`'Maximum Cost (USD)' must be a number above 0, got '${text(get('maxUsd', ''))}'`,
+			'Set the most this plan may cost. Nothing runs when its worst case is higher. Nothing was charged.',
+		);
+	}
+	return { plan_id: planId, max_usd: maxUsd };
+}
+
 function planQuestion(get: ParameterReader): IDataObject {
 	const question = required('Question', get('question', ''));
 	if (question.length > 1000) {
@@ -248,6 +279,8 @@ const OPERATIONS: Record<
 		body: sanctionsScreening,
 	},
 	'vatIban:check': { tool: 'vat-iban-check', authenticated: true, body: vatIbanCheck },
+	'tenders:search': { tool: 'eu-tenders', authenticated: true, body: euTenders },
+	'question:run': { tool: 'run', authenticated: true, body: runPlan },
 	'question:plan': { tool: 'plan', authenticated: false, body: planQuestion },
 };
 
@@ -332,6 +365,18 @@ export const SIMPLE_FIELDS: Record<string, string[]> = {
 		'warnings',
 		'checked_at',
 	],
+	'eu-tenders': [
+		'notice_type',
+		'published',
+		'deadline',
+		'title',
+		'buyer_name',
+		'buyer_country',
+		'estimated_value',
+		'awarded_value',
+		'currency',
+		'source_url',
+	],
 	'uk-new-companies': [
 		'company_number',
 		'company_name',
@@ -349,6 +394,12 @@ export const SIMPLE_FIELDS: Record<string, string[]> = {
 /** A row of company-accounts carries the number of one register; the other two are null. */
 const DROPPED_WHEN_NULL = new Set(['company_number', 'cvr', 'org_number']);
 
+/**
+ * A report row holds only the sections the user picked (they pay for them), so Simplify keeps
+ * these next to the fixed fields instead of dropping them.
+ */
+const REPORT_SECTIONS = ['people', 'us', 'insolvency', 'charges', 'appointments'];
+
 export function simplifyRow(tool: string, row: IDataObject): IDataObject {
 	const fields = SIMPLE_FIELDS[tool];
 	if (!fields) return row;
@@ -358,22 +409,45 @@ export function simplifyRow(tool: string, row: IDataObject): IDataObject {
 		if (row[field] === null && DROPPED_WHEN_NULL.has(field)) continue;
 		simple[field] = row[field];
 	}
+	if (tool === 'company-check') {
+		for (const section of REPORT_SECTIONS) {
+			if (section in row) simple[section] = row[section];
+		}
+	}
 	return simple;
+}
+
+/** The longest wait for a 429 before the one retry: trial keys have 10 calls a minute. */
+export const MAX_RETRY_WAIT_MS = 65_000;
+
+/** Milliseconds to wait before retrying a 429: the Retry-After header (seconds or a date), else 6 s. */
+export function retryDelayMs(headers: unknown, now: number = Date.now()): number {
+	let raw: unknown;
+	if (headers !== null && typeof headers === 'object') {
+		for (const [name, value] of Object.entries(headers as IDataObject)) {
+			if (name.toLowerCase() === 'retry-after') raw = value;
+		}
+	}
+	const value = text(Array.isArray(raw) ? raw[0] : raw);
+	let ms = 6000;
+	if (/^\d+(\.\d+)?$/.test(value)) ms = Number(value) * 1000;
+	else if (value !== '' && !Number.isNaN(Date.parse(value))) ms = Date.parse(value) - now;
+	return Math.min(Math.max(ms, 0), MAX_RETRY_WAIT_MS);
 }
 
 const HOW_TO_FIX: Record<string, string> = {
 	invalid_input: 'Change the fields of this node as the message says.',
 	bad_key:
-		'Check the API key in the Bosco Labs API credential. You can get a key at https://boscolabs.dev/api.html#key.',
+		'Check the API key in the Bosco Labs API credential. You can get a key at https://boscolabs.dev/api.html?src=n8n#key.',
 	insufficient_credits:
-		'Add credits or raise the daily cap of your key at https://boscolabs.dev/api.html, then run the node again.',
+		'Add credits or raise the daily cap of your key at https://boscolabs.dev/api.html?src=n8n, then run the node again.',
 	rate_limited:
 		'Wait a few seconds and run the node again, or turn on Retry On Fail in the node settings.',
 	source_failed:
 		'An official source did not answer. Run the node again in a minute, or turn on Retry On Fail in the node settings.',
 	timeout:
 		'The sources took too long. Run the node again, or ask for less in one call (fewer numbers or names).',
-	paused: 'The Bosco Labs API is paused. Try again later; see https://boscolabs.dev/status.html.',
+	paused: 'The Bosco Labs API is paused. Try again later; see https://boscolabs.dev/status.html?src=n8n.',
 };
 
 export interface BoscoApiFailure {
@@ -396,8 +470,16 @@ export function describeFailure(statusCode: number, body: unknown): BoscoApiFail
 	const message =
 		text(detail.message) || `The Bosco Labs API answered with HTTP status ${statusCode}`;
 	const charged = /charged/i.test(message) ? '' : ' Nothing was charged for this call.';
+	const used = detail.free_partial_answers_left === 0;
 	const fix =
-		HOW_TO_FIX[code] ??
-		'Run the node again; if it keeps happening, write to support@boscolabs.dev.';
+		(code === 'source_failed' && used
+			? `Today's free partial answers for this key are used up${
+					text(detail.free_partial_answers_reset_at)
+						? ` (the count resets ${text(detail.free_partial_answers_reset_at)})`
+						: ''
+				}, so a source that fails is not delivered. Run the node again after the reset, or ask for another company. `
+			: '') +
+		(HOW_TO_FIX[code] ??
+		'Run the node again; if it keeps happening, write to support@boscolabs.dev.');
 	return { message, description: `${fix}${charged}`, code };
 }
